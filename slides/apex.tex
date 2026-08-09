@@ -1,0 +1,812 @@
+\documentclass[11pt, envcountsect, aspectratio=169]{beamer}
+\usetheme{Nogent}
+\usepackage{pgfplots}
+\usepackage{import}
+\pgfplotsset{compat=newest}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{siunitx}
+\DeclareSIUnit\mmHg{mmHg}
+
+\definecolor{colorA}{RGB}{49,140,231}   % Bleu Roi
+\definecolor{colorB}{RGB}{238,16,16}    % Garance
+\definecolor{colorC}{RGB}{34,120,15}    % Vert de vessie
+\definecolor{colorD}{RGB}{136,77,167}   % Améthyste
+\definecolor{colorE}{RGB}{224,17,95}    % Rubis
+\definecolor{colorF}{RGB}{204,85,0}     % Orange ?
+\definecolor{colorG}{RGB}{214,39,40}    % Garance ?
+\definecolor{colorH}{RGB}{44,160,44}    % Vert de vessie ?
+\definecolor{colorI}{RGB}{148,103,189}  % Améthyste ?
+\definecolor{colorJ}{RGB}{140,86,75}    % Terre d'ombre brûlée ?
+\definecolor{mygreen}{RGB}{27,79,8}
+\usetikzlibrary{positioning,shapes,shadows,arrows,angles,quotes,decorations.markings}
+
+\setbeamercolor{block title}{fg=white,bg=main!70!black}
+\setbeamercolor{block body}{fg=black,bg=main!10}
+
+\newcommand{\mycite}[3]{\textcolor{main}{#2} #3. \textcolor{mainbis}{(#1)}}
+\newcommand{\etal}{\textit{et al.}}
+\newcommand{\vct}[1]{\vec{#1}}
+\newcommand{\mat}[1]{\mathbf{#1}}
+\newcommand{\dx}{\mathsf{d}x}
+\renewcommand{\d}{\mathsf{d}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\matAlg}[1]{\underline{\underline{{\boldsymbol{#1}}}}}
+\newcommand{\vctAlg}[1]{\underline{{\boldsymbol{#1}}}}
+
+\usepackage{fontawesome5}
+
+\AtBeginSection[]{%
+    \frame{\tableofcontents[currentsection,subsectionstyle=hide]}
+}
+
+\title{Introduction to the Finite Element Method}
+\author{Thomas Saigre}
+% \institute[]{%
+%     Université de Strasbourg, CNRS, Inria, ICube, F-67000 Strasbourg, France
+% }
+\date[APEX Math -- Chișinău  07/08/2026]{7\textsuperscript{th} August 2026}
+
+\definecolor{main}{HTML}{1688a0}
+\definecolor{mainbis}{HTML}{4abdc5}
+\colorlet{beamer@blendedblue}{main}
+
+
+\begin{document}
+
+
+\begin{frame}
+    \titlepage
+
+    \begin{center}
+
+    \includegraphics[height=5.2em]{fig/apex.pdf}
+
+    \end{center}
+
+
+\end{frame}
+
+
+\begin{frame}
+
+    \frametitle{Outline}
+
+    \begin{enumerate}
+        \item First definitions
+        \item Presentation of the Laplacian problem
+        \item Theoretical results: existence and uniqueness of the solution
+        \item Discretization : Finite element method
+        \item Numerical resolution and convergence of the method
+        \item Example of application
+    \end{enumerate}
+
+\end{frame}
+
+
+\section{%
+    \texorpdfstring{First definitions / reminder \faSmileWink[regular]}{ First definitions / reminder}
+}
+
+
+\begin{frame}
+    \frametitle{Functional spaces}
+
+
+    Let $\Omega \subset \mathbb{R}^d$ be a bounded domain with boundary $\partial\Omega$. We define the following functional spaces:
+
+    \begin{itemize}
+        \item $L^2(\Omega) = \left\{ u : \Omega \to \mathbb{R} \;\middle|\; \int_\Omega |u|^2 \dx < +\infty \right\}$, the space of square-integrable functions on $\Omega$.
+
+        \item $H^1(\Omega) = \left\{ u \in L^2(\Omega) \;\middle|\; \frac{\partial u}{\partial x_i} \in L^2(\Omega) \text{ for all } i=1,\dots,d \right\}$, the Sobolev space of functions with square-integrable first derivatives.
+
+        \item $H^1_0(\Omega) = \left\{ u \in H^1(\Omega) \;\middle|\; u = 0 \text{ on } \partial\Omega \right\}$, the subspace of $H^1(\Omega)$ whose functions vanish on the boundary.
+    \end{itemize}
+
+\only<1>{
+    They have infinite dimension.
+}
+
+    \pause
+
+    We also define the norms associated with these spaces:
+
+    \begin{itemize}
+        \item $L^2$ norm: $\|u\|_{L^2(\Omega)} = \sqrt{\int_\Omega |u|^2 \dx}$
+
+        \item $H^1$ norm: $\|u\|_{H^1(\Omega)} = \sqrt{\|u\|_{L^2(\Omega)}^2 + \sum_{i=1}^d \left\|\frac{\partial u}{\partial x_i}\right\|_{L^2(\Omega)}^2}$
+    \end{itemize}
+
+
+\end{frame}
+
+
+\begin{frame}
+    \frametitle{Tiny remark on derivative}
+
+    % Add a remark on the derivative in the weak sense, and how it is defined in $H^1$.
+    \begin{itemize}
+        \item In the definition of $H^1(\Omega)$, the derivatives $\frac{\partial u}{\partial x_i}$ are understood in the \textbf{weak sense} (distributional derivative).
+
+        \item A function $u \in L^2(\Omega)$ has a weak derivative $\frac{\partial u}{\partial x_i} \in L^2(\Omega)$ if there exists a function $v \in L^2(\Omega)$ such that for all test functions $\varphi \in C_c^\infty(\Omega)$ (smooth functions with compact support):
+        $$\int_\Omega u \frac{\partial \varphi}{\partial x_i} \dx = -\int_\Omega v \varphi \dx$$
+        In this case, we write $v = \frac{\partial u}{\partial x_i}$.
+    \end{itemize}
+
+\end{frame}
+
+
+\begin{frame}
+    \frametitle{Hilbert spaces}
+
+    \begin{definition}
+        A \emph{Hilbert space} is a complete inner product space, i.e., a vector space $\mathcal{H}$ equipped with an inner product $\left\langle\cdot,\cdot\right\rangle_\mathcal{H}$ such that every Cauchy sequence in $\mathcal{H}$ converges to an element in $\mathcal{H}$.
+    \end{definition}
+
+    \pause
+
+    \begin{theorem}
+        The spaces $L^2(\Omega)$, $H^1(\Omega)$, and $H^1_0(\Omega)$ are Hilbert spaces with the inner products defined as follows:
+        \begin{itemize}
+            \item $L^2$ inner product: $\left\langle u,v\right\rangle_{L^2(\Omega)} = \displaystyle\int_\Omega u v \dx$
+
+            \item $H^1$ inner product: $\displaystyle\left\langle u,v\right\rangle_{H^1(\Omega)} = \left\langle u,v\right\rangle_{L^2(\Omega)} + \sum_{i=1}^d \left\langle\frac{\partial u}{\partial x_i}, \frac{\partial v}{\partial x_i}\right\rangle_{L^2(\Omega)}$
+
+        \end{itemize}
+    \end{theorem}
+
+\end{frame}
+
+
+
+\section{Formulation of the problem}
+
+
+\subsection{Problem to solve}
+
+\begin{frame}
+    \frametitle{Position of the problem}
+
+    \begin{columns}
+
+    \begin{column}{0.7\textwidth}
+        \begin{itemize}
+            \item We have a bounded domain $\Omega \subset \mathbb{R}^d$ with boundary $\partial\Omega$.
+
+            \item<2-> We consider the problem of \textbf{heat transfer} in $\Omega$ given by the \textbf{partial differential equation} (PDE):
+            \begin{equation*}
+                \begin{cases}
+                    -\Delta u = f & \text{in } \Omega,\\
+                    u = 0 & \text{on } \partial\Omega.
+                \end{cases}
+            \end{equation*}
+            With $f \in L^2(\Omega)$ is a given source term, and $u$ is the unknown temperature field.
+
+            \item<3-> $\Delta$ is the \textbf{Laplace operator}, defined as the divergence of the gradient:
+                \begin{equation*}
+                    \Delta u = \dfrac{\partial^2 u}{\partial x^2} + \dfrac{\partial^2 u}{\partial y^2}
+                \end{equation*}
+        \end{itemize}
+
+    \end{column}
+
+    \begin{column}{0.3\textwidth}
+        \begin{center}
+        \begin{tikzpicture}[scale=1]
+            % Draw the domain
+            \draw[thick, fill=main!20, opacity=0.5] (0,0) -- (4,0) -- (4,4) -- (0,4) -- cycle;
+
+            % Label the domain
+            \node[main] at (2,2) {$\Omega$};
+
+            % Draw the boundary
+            \draw[thick, red] (0,0) -- (4,0) -- (4,4) node[midway, anchor=west]{$\partial\Omega$} -- (0,4) -- cycle;
+            % \node[red] at (4.2,2) {$\partial\Omega$};
+        \end{tikzpicture}
+        \end{center}
+        \vspace{4em}
+    \end{column}
+
+    \end{columns}
+
+
+
+
+\end{frame}
+
+
+\subsection{Variational formulation}
+
+\begin{frame}
+    \frametitle{Variational formulation}
+
+    \begin{itemize}
+        \item We multiply the PDE by a test function $v \in H^1_0(\Omega)$ and integrate over $\Omega$:
+        \begin{equation*}
+            \int_\Omega (\Delta u) v \dx = -\int_\Omega f v \dx
+        \end{equation*}
+
+        \pause
+
+        \item Using integration by parts (Green's identity), we have:
+        \begin{equation*}
+            -\int_\Omega \nabla u \cdot \nabla v \dx + \int_{\partial\Omega} (\nabla u \cdot n) v \d\sigma = -\int_\Omega f v \dx
+        \end{equation*}
+
+        \pause
+
+        \item Since $v=0$ on $\partial\Omega$, the boundary term vanishes, leading to the variational formulation:
+        Find $u \in H^1_0(\Omega)$ such that
+        \begin{equation*}
+            a(u,v) = \ell(v) \quad \forall v \in H^1_0(\Omega)
+        \end{equation*}
+        where
+        $$a(u,v) = \int_\Omega \nabla u \cdot \nabla v \dx, \quad \ell(v) = \int_\Omega f v \dx$$
+    \end{itemize}
+
+
+\end{frame}
+
+
+\subsection{Existence of a solution}
+
+
+\begin{frame}
+    \frametitle{Existence of a solution}
+
+
+
+    \begin{beamerboxesrounded}{Theorem: Lax--Milgram}
+        Let $V$ be a Hilbert space.
+        Let $a\colon V \times V \to \mathbb{R}$ be a bilinear form that is :
+        \begin{itemize}
+            \item \textbf{Continuous}: There exists a constant $C > 0$ such that $|a(u,v)| \leqslant C \|u\|_V \|v\|_V$ for all $u,v \in V$.
+            \item \textbf{Coercive}: There exists a constant $\alpha > 0$ such that $a(u,u) \geqslant \alpha \|u\|_V^2$ for all $u \in V$.
+        \end{itemize}
+        Let $\ell\colon V \to \mathbb{R}$ be a continuous linear functional ($\exists C > 0$ such that $|\ell(v)| \leqslant C \|v\|_V$ for all $v \in V$).
+
+        \pause
+        \vspace{\baselineskip}
+        Then there exists a unique $u \in V$ such that
+        \vspace{-0.5\baselineskip}
+        \begin{equation*}
+            a(u,v) = \ell(v) \quad \forall v \in V
+        \end{equation*}
+
+    \end{beamerboxesrounded}
+
+
+\end{frame}
+
+\begin{frame}
+    \frametitle{Checking the hypotheses of Lax--Milgram}
+
+    For our problem:
+    \begin{equation*}
+        a(u, v) = \int_\Omega\nabla u\cdot \nabla v \dx,\quad \ell(v) = \int_\Omega fv \dx
+    \end{equation*}
+
+    \pause
+    \begin{itemize}
+\only<2>{
+        \item<2> \textbf{Continuity of $a$ and $\ell$}: follows from Cauchy--Schwarz — an integral of a product is controlled by the product of $L^2$ norms. No surprise here.
+}
+        \item<3-> \textbf{Coercivity of $a$} is the one real question: does $a(u,u) = \|\nabla u\|_{L^2}^2$ control the \emph{full} norm $\|u\|_{H^1}^2 = \|u\|_{L^2}^2 + \|\nabla u\|_{L^2}^2$?
+
+        \item<4-> At first glance: no — $a$ only sees the gradient, not $u$ itself.
+
+        \item<5-> \textbf{This is exactly where $u=0$ on $\partial\Omega$ saves us}: the \textbf{Poincaré inequality} says that on $H^1_0(\Omega)$, a function is controlled by its own gradient:
+        \begin{equation*}
+            \fcolorbox{main}{white}{$\displaystyle \exists\, C_\Omega>0,\quad \|u\|_{L^2(\Omega)} \leqslant C_\Omega \|\nabla u\|_{L^2(\Omega)} \qquad \forall u \in H^1_0(\Omega)$}
+        \end{equation*}
+        \item<5-> Intuitively: if $u$ vanishes on the boundary, it can't be large anywhere without its gradient being large too.
+    \end{itemize}
+
+\uncover<6>{
+    So for our problem, there exists a unique solution $u \in H^1_0(\Omega)$ such that
+    \begin{equation*}
+        a(u,v) = \ell(v) \quad \forall v \in H^1_0(\Omega)
+    \end{equation*}
+}
+\end{frame}
+
+
+
+
+\section{Finite element method}
+
+
+\begin{frame}
+    \frametitle{Finite element discretization (in 1D)}
+
+    We define a finite dimensional subspace $V_N\subset V = H^1_0(\Omega)$.
+
+    \begin{itemize}
+        \item<1-> Discretize $\Omega = [0,L]$ with nodes $0=x_0 < x_1 < \dots < x_N < x_{N+1}=L$
+        \item<2-> Define $V_N = \left\{ v \in C^0(\overline\Omega) \;:\; v|_{[x_i,x_{i+1}]} \text{ affine},\; v(0)=v(L)=0 \right\}$
+        \item<2-> \textbf{Notation:} $\P_1(\Omega)$ is the space of piecewise affine functions on $\Omega$
+        \item<3-> Basis: the \textbf{hat functions} $(\varphi_i)_{i=1,\dots,N}$, one per interior node, satisfying
+        $$\varphi_i(x_j) = \delta_{ij} = \left\{
+            \begin{tabular}{l}
+            \text{\scriptsize$1$ if $i=j$}\\\text{\scriptsize $0$ else}
+            \end{tabular}
+        \right.$$
+    \end{itemize}
+
+    \begin{center}
+    \begin{tikzpicture}[scale=1.1]
+        % axis
+        \draw[->] (-0.3,0) -- (7,0) node[right] {$x$};
+
+        % mesh nodes
+        \foreach \x/\lbl in {0/x_0, 1.2/x_1, 2.6/x_2, 3.8/x_3, 5.1/x_4, 6.3/x_5}{
+            \draw (\x,0.05) -- (\x,-0.05);
+            \node[below] at (\x,-0.1) {$\lbl$};
+            \filldraw (\x,0) circle (0.03);
+        }
+
+\uncover<3>{
+        % flat zero baseline for non-active parts
+        \draw[thick] (0,0) -- (1.2,0);
+        \draw[thick] (5.1,0) -- (6.3,0);
+
+        % hat function centered at x_2 (highlighted)
+        \draw[thick, blue] (1.2,0) -- (2.6,1) -- (3.8,0);
+        \draw[thick] (3.8,0) -- (5.1,0);
+
+        % faint neighboring hats for context
+        \draw[thick, gray, dashed] (0,0) -- (1.2,1) -- (2.6,0);
+        \draw[thick, gray, dashed] (2.6,0) -- (3.8,1) -- (5.1,0);
+        \node[blue, above] at (2.6,1.05) {$\varphi_2$};
+}
+    \end{tikzpicture}
+    \end{center}
+
+\end{frame}
+
+
+\begin{frame}{Finite element discretization (in 1D)}
+
+    \begin{itemize}
+        \item $(\varphi_i)_{i=1,\dots,N}$ is a \textbf{basis} of $V_N$: it is free and spanning by construction, so $\dim V_N = N$
+
+        % \item \textbf{Local support}: $\varphi_i$ vanishes outside $[x_{i-1},x_{i+1}]$
+        % $$\Longrightarrow (\varphi_i,\varphi_j)_{L^2} = 0 \quad \text{and} \quad (\nabla\varphi_i,\nabla\varphi_j)_{L^2}=0 \quad \text{as soon as } |i-j|\ge 2$$
+        % \item[] \small (not orthogonal for $|i-j|\le 1$ — this is why the matrices are \emph{sparse}, not diagonal)
+
+        \item \textbf{Nodal interpolation}: since $\varphi_i(x_j) = \delta_{ij}$, any $v_N \in V_N$ writes uniquely as
+        $$v_N = \sum_{i=1}^N v_N(x_i)\,\varphi_i$$
+        i.e. the coefficients are simply the values of $v_N$ at the nodes
+    \end{itemize}
+
+        % \item Any $v_N \in V_N$ writes uniquely as $\displaystyle v_N = \sum_{i=1}^N v_N(x_i)\,\varphi_i$
+
+\end{frame}
+
+
+\begin{frame}
+    \frametitle{Finite element space in 2D}
+
+    Discretize $\Omega$ by a \textbf{triangulation} $\mathcal{T}_h$ with nodes $(x_i)_{i=1,\dots,N}$:
+
+    \begin{center}
+    \begin{tikzpicture}[scale=0.85]
+        % square boundary
+        \draw[thick] (0,0) rectangle (5,5);
+
+        % a rough triangulated mesh inside the square (irregular-ish)
+        \foreach \p in {(0,0),(1.6,0),(3.2,0),(5,0),
+                        (0,1.7),(1.4,1.6),(3,1.9),(5,1.6),
+                        (0,3.3),(1.7,3.4),(3.3,3.1),(5,3.4),
+                        (0,5),(1.6,5),(3.2,5),(5,5)}
+            \filldraw \p circle (0.04);
+
+        % horizontal-ish rows of edges
+        \draw (0,0)--(1.6,0)--(3.2,0)--(5,0);
+        \draw (0,1.7)--(1.4,1.6)--(3,1.9)--(5,1.6);
+        \draw (0,3.3)--(1.7,3.4)--(3.3,3.1)--(5,3.4);
+        \draw (0,5)--(1.6,5)--(3.2,5)--(5,5);
+        % verticals
+        \draw (0,0)--(0,1.7)--(0,3.3)--(0,5);
+        \draw (1.6,0)--(1.4,1.6)--(1.7,3.3)--(1.6,5);
+        \draw (3.2,0)--(3,1.9)--(3.3,3.1)--(3.2,5);
+        \draw (5,0)--(5,1.6)--(5,3.4)--(5,5);
+        % diagonals to form triangles
+        \draw (0,0)--(1.4,1.6); \draw (1.6,0)--(1.4,1.6);
+        \draw (1.6,0)--(3,1.9); \draw (3.2,0)--(3,1.9);
+        \draw (3.2,0)--(5,1.6); \draw (5,0)--(5,1.6);
+        \draw (0,1.7)--(1.7,3.4); \draw (1.4,1.6)--(1.7,3.4);
+        \draw (1.4,1.6)--(3.3,3.1); \draw (3,1.9)--(3.3,3.1);
+        \draw (3,1.9)--(5,3.4); \draw (5,1.6)--(5,3.4);
+        \draw (0,3.3)--(1.6,5); \draw (1.7,3.4)--(1.6,5);
+        \draw (1.7,3.4)--(3.2,5); \draw (3.3,3.1)--(3.2,5);
+        \draw (3.3,3.1)--(5,5); \draw (5,3.4)--(5,5);
+
+        % highlight one node x_i
+        \filldraw[blue] (1.4,1.6) circle (0.06);
+        \node[blue,above left] at (1.4,1.6) {$x_i$};
+    \end{tikzpicture}
+    \end{center}
+
+    \begin{itemize}
+        \item $V_N = \{v \in C^0(\overline\Omega): v|_T \text{ affine on each triangle } T,\; v=0 \text{ on } \partial\Omega\}$
+        \item $\dim(V_N) = N$ (one basis function per interior node)
+        % \item Basis functions $\varphi_i$ still satisfy $\varphi_i(x_j)=\delta_{ij}$, still \textbf{locally supported}: on the union of triangles touching $x_i$
+    \end{itemize}
+
+\end{frame}
+
+\begin{frame}
+    \frametitle{Shape of a 2D basis function $\varphi_i$}
+
+    \begin{center}
+    \begin{tikzpicture}[scale=1.2,
+        x={(0.85cm,-0.3cm)}, y={(0.85cm,0.3cm)}, z={(0cm,1cm)}]
+
+        % base hexagonal patch (6 triangles around x_i) in the plane z=0
+        \def\R{1.4}
+        \foreach \k in {0,...,5}{
+            \pgfmathsetmacro{\ax}{\R*cos(60*\k)}
+            \pgfmathsetmacro{\ay}{\R*sin(60*\k)}
+            \pgfmathsetmacro{\bx}{\R*cos(60*\k+60)}
+            \pgfmathsetmacro{\by}{\R*sin(60*\k+60)}
+            \draw[gray] (0,0,0) -- (\ax,\ay,0);
+            \draw[gray] (\ax,\ay,0) -- (\bx,\by,0);
+        }
+
+        % the tent: apex above center, going down to each outer node
+        \foreach \k in {0,...,5}{
+            \pgfmathsetmacro{\ax}{\R*cos(60*\k)}
+            \pgfmathsetmacro{\ay}{\R*sin(60*\k)}
+            \draw[thick,blue] (0,0,1) -- (\ax,\ay,0);
+        }
+        % outer ring at height 0
+        \foreach \k in {0,...,5}{
+            \pgfmathsetmacro{\ax}{\R*cos(60*\k)}
+            \pgfmathsetmacro{\ay}{\R*sin(60*\k)}
+            \pgfmathsetmacro{\bx}{\R*cos(60*\k+60)}
+            \pgfmathsetmacro{\by}{\R*sin(60*\k+60)}
+            \draw[thick,blue] (\ax,\ay,0) -- (\bx,\by,0);
+        }
+
+        % apex
+        \filldraw[blue] (0,0,1) circle (0.4pt);
+        \draw[dashed] (0,0,0) -- (0,0,1);
+        \filldraw (0,0,0) circle (0.4pt);
+        \node[below] at (0,0,0) {$x_i$};
+        \node[left] at (0,0,1) {$1$};
+
+    \end{tikzpicture}
+    \end{center}
+
+    \begin{itemize}
+        \item $\varphi_i$ is the \textbf{pyramid (tent) function}: value $1$ at $x_i$, affine on each surrounding triangle, $0$ on the boundary of the patch and beyond
+        \item Same properties as in 1D: $\varphi_i(x_j)=\delta_{ij}$...
+    \end{itemize}
+
+\end{frame}
+
+
+
+\section{Numerical resolution}
+
+
+\subsection{Algorithm}
+
+
+\begin{frame}
+    \frametitle{Algorithm to solve the variational problem}
+
+
+    \begin{enumerate}
+        \item Discretize the domain $\Omega$ into a mesh of elements (triangles in 2D, tetrahedra in 3D).
+        \item Choose a finite element space $V_h$ and construct the basis functions $\{\varphi_i\}$.
+        \item Assemble the stiffness matrix $\matAlg{A}\in\mathbb{R}^{N\times N}$ and load vector $ \vctAlg{b}\in\mathbb{R}^N$:
+        \begin{align*}
+            \matAlg{A}_{ij} &= a(\varphi_j, \varphi_i) = \int_\Omega \nabla \varphi_j \cdot \nabla \varphi_i \dx,\\
+            \vctAlg{b}_i &= \ell(\varphi_i) = \int_\Omega f \varphi_i \dx.
+        \end{align*}
+        \item Solve the linear system $\matAlg{A} \mathbf{u} = \vctAlg{b}$ for the coefficients $\mathbf{u} = (u_1, u_2, \dots, u_N) \in\mathbb{R}^N$.
+    \end{enumerate}
+
+\end{frame}
+
+
+\subsection{First examples}
+
+
+\begin{frame}
+    \frametitle{First results}
+
+    \begin{columns}
+    \begin{column}{0.5\textwidth}
+        \begin{center}
+            $-\Delta u = 1$ in $\Omega$, $u=0$ on $\partial\Omega$
+            \includegraphics[height=0.7\textheight]{fig/Figure_1.png}
+        \end{center}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+        \begin{center}
+            $-\Delta u = 0$ in $\Omega$, $u=\sin(\pi x)$ on $\partial\Omega$
+            \includegraphics[height=0.7\textheight]{fig/Figure_2.png}
+        \end{center}
+    \end{column}
+    \end{columns}
+\end{frame}
+
+
+\subsection{Convergence of the method}
+
+\begin{frame}
+    \frametitle{Convergence of the method}
+
+
+\only<1-2>{
+    \begin{beamerboxesrounded}{Convergence of the finite element method}
+        The theoretical convergence rate for piecewise linear elements is $\mathcal{O}(h)$ in the $H^1$ norm and $\mathcal{O}(h^2)$ in the $L^2$ norm, where $h$ is the maximum element diameter.
+    \end{beamerboxesrounded}
+
+    \pause
+
+    \begin{itemize}
+        \item The function $u_\mathsf{exact}(x,y) := \sin(\pi x)\sin(\pi y)$ is the exact solution to the problem:
+        \begin{equation*}
+            \begin{cases}
+                -\Delta u = 2\pi^2 \sin(\pi x)\sin(\pi y) & \text{in } \Omega,\\
+                u = 0 & \text{on } \partial\Omega.
+            \end{cases}
+        \end{equation*}
+
+        \item We compute the numerical solution $u_h$ using the finite element method on a sequence of refined meshes.
+
+        \item As we picked $u_\mathsf{exact}$, we can measure the error directly.
+    \end{itemize}
+
+    \begin{tikzpicture}[overlay, remember picture]
+        \draw (current page.south east) node[anchor=south east, yshift=2em, xshift=-2em] {\huge\faCogs};
+    \end{tikzpicture}
+
+
+}
+
+\only<3>{
+
+    \begin{center}
+        \includegraphics[height=0.8\textheight]{fig/Figure_3.png}
+    \end{center}
+}
+
+
+\end{frame}
+
+
+
+\section{Application: ophthalmology}
+
+
+\subsection{Problem}
+
+
+\begin{frame}
+    \frametitle{Geometry of the eye}
+
+    \vspace{-0.7em}
+    \begin{center}
+        \begin{tikzpicture}
+            \draw (0,0) node{\includegraphics[scale=0.36]{fig/eye/eye-standalone.pdf}};
+            \draw (0,0) node{\includegraphics[scale=0.36]{fig/eye/ligament.pdf}};
+            \def\svgwidth{0.7\columnwidth}
+            \draw (0,0) node{\import{./fig/eye}{eye-legend.pdf_tex}};
+        \end{tikzpicture}%
+    \end{center}
+
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw (current page.east) node[anchor=east, yshift=3.8em, xshift=-1.5em]
+        {$\Omega = \bigcup_i \Omega_i$};
+    \end{tikzpicture}
+
+\end{frame}
+
+\begin{frame}
+
+    \frametitle{Biophysical model}
+
+    \begin{columns}
+    \begin{column}{0.8\textwidth}
+
+
+    \begin{itemize}
+        \item We study the \textbf{flow} of the aqueous humor in the anterior chamber of the eye, coupled with the \textbf{heat transfer} in the eye.
+        \item The steady flow of the aqueous humor is governed by the Navier--Stokes equations:
+    \end{itemize}
+
+    \begin{alignat*}{2}
+        \tikz[baseline, remember picture]\node[anchor=base,draw=colorB, line width=1.5pt] (navier-stokes){$\rho (\vec{u}\cdot\nabla) \vec{u} - \nabla \cdot(2\mu \mathbf{D}(\vec{u}) - p\mathbf{I})$};      &= \tikz[baseline, remember picture]\node[anchor=base,draw=colorA, line width=1.5pt] (boussinesq) {$-\rho\beta(T-T_\text{ref})\vec{g}$}; &\quad & \text{in $\Omega_\text{AH}$},\\
+        \tikz[baseline, remember picture]\node[anchor=base,draw=colorD, line width=1.5pt] (mass) {\textcolor{colorD}{Incompressibility\vphantom{Hq}}};\qquad\nabla\cdot \vec{u}                  &= 0                                                                                                                                     &      & \text{in $\Omega_\text{AH}$},\\
+        \hspace{1em}\tikz[baseline, remember picture]\node[anchor=base,draw=colorC, line width=1.5pt] (mass) {\textcolor{colorC}{Heat transfer equation}};\quad\rho C_p \vec{u}\cdot\nabla T - k_i\Delta T &= 0                                                                                                                                     &      & \text{in $\Omega=\displaystyle\bigcup_i \Omega_i$}.
+    \end{alignat*}
+
+    \tikz[overlay, remember picture] \node [colorA, above=0.cm of boussinesq] {Boussinesq approximation};
+    \tikz[overlay, remember picture] \node [colorB, above=0.cm of navier-stokes] {Navier-Stokes equations};
+
+    \end{column}
+    \begin{column}{0.2\textwidth}
+
+    \end{column}
+    \end{columns}
+
+    % \vspace{-\baselineskip}
+
+    Three unknown quantities:
+    \textcolor{main}{\textit{(i)}} the \textbf{fluid velocity} $\vec{u}$,
+    \textcolor{main}{\textit{(ii)}} its \textbf{pressure} $p$, and
+    \textcolor{main}{\textit{(iii)}} the \textbf{temperature} of the eye $T$.
+
+
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw (current page.east) node[anchor=east, yshift=3.8em, xshift=-1.5em]
+        {
+            \def\svgwidth{0.25\columnwidth}\import{./fig/eye}{aqueous_humor_small.pdf_tex}
+        };
+    \end{tikzpicture}
+
+\end{frame}
+
+
+
+\subsection{Motivation}
+
+
+\begin{frame}
+    \frametitle{Motivation: Endothelial cells sedimentation}
+
+
+    \begin{columns}
+
+
+    \begin{column}{0.7\textwidth}
+        \vfill
+        \begin{itemize}
+            % \item \textbf{Extension} of the heat transfer model: \textbf{coupling} with the aqueous humor flow.
+
+            \item AH flow plays a significant role in heat distribution, and intraocular pressure\footnote{\mycite{2019}{Dvoriashyna \etal}{\emph{Ocular Fluid Dynamics}}}.
+
+            % \item Focus on the \textbf{wall shear stress} of the AH.
+
+            \item[\faHeartbeat] Medical application: \textbf{corneal endothelial cell sedimentation} in the cornea\footnote{\mycite{2018}{Kinoshita \etal}{\emph{N Engl J Med}} (Figure extracted from this reference)}.
+        \end{itemize}
+        \vspace{2\baselineskip}
+        \vfill
+    \end{column}
+
+
+    \begin{column}{0.3\textwidth}
+        \vspace*{-2.25em}
+        \includegraphics[height=1.015\textheight]{fig/eye/cell-sedimantation.pdf}
+    \end{column}
+
+
+    \end{columns}
+
+\end{frame}
+
+
+
+\subsection{To discretization}
+
+\begin{frame}
+
+    \frametitle{Weak formulation}
+
+\only<1>{
+    \vfill
+    We define the following functional spaces :
+    \begin{enumerate}%[\itshape (i)]
+    \vfill
+        \item The \emph{velocity} space $\boldsymbol{V} := [H^1_0(\Omega_\text{AH})]^3$, consisting of vector fields $\vec{u}$ with square-integrable derivatives with a trace that vanishes on the boundary;
+    \vfill
+        \item the \emph{pressure} space $Q := L^2_0(\Omega_\text{AH}) = \left\{ p \in L^2(\Omega_\text{AH}) \middle| \int_{\Omega_\text{AH}} p \, \dx = 0 \right\}$, consisting of square-integrable scalar fields with zero mean; and
+    \vfill
+        \item the \emph{temperature} space $W := H^1(\Omega)$.
+    \end{enumerate}
+    \vfill
+}
+
+\only<2>{
+    Find $(\vct{u}, p, T) \in \boldsymbol{V} \times Q \times W$ such that for all $(\vct{v}, q, \varphi) \in \boldsymbol{V} \times Q \times W$:
+\begin{subequations}
+\begin{gather*}
+    \nonumber
+    \rho\int_{\Omega_\text{AH}} (\vec{u} \cdot \nabla )\vec{u} \cdot \vec{v} \dx + \mu \int_{\Omega_\text{AH}} \mat{D}(\vec{u}) : \nabla \vec{v} \dx - \int_{\Omega_\text{AH}} p \cdot \nabla \vec{v} \dx\\
+        \qquad\qquad\qquad\qquad\qquad\qquad + \int_{\Omega_\text{AH}} \rho_0 \beta T\vec{g} \cdot \vec{v} \dx
+        = \int_{\Omega_\text{AH}} \rho_0 \beta T_\text{ref} \vec{g} \cdot \vec{v} \dx, \\
+    \int_{\Omega_\text{AH}} \nabla \cdot \vec{u} q \dx = 0, \\
+    \rho C_p \int_{\Omega} \vec{u} \cdot \nabla T \varphi \dx + k \int_{\Omega} \nabla T \cdot \nabla \varphi \dx
+        + \int_{\Gamma_\text{amb}} \left(h_\text{amb}T \d\sigma + \sigma\varepsilon T^4\right)\varphi \d\sigma
+        + \int_{\Gamma_\text{body}} h_\text{bl} T\varphi \d\sigma \nonumber\\
+        \qquad\qquad\qquad\qquad\qquad\qquad= \int_{\Gamma_\text{amb}} \left(h_\text{amb}T_\text{amb} + \sigma\varepsilon T^4_\text{amb}\right)\varphi \d\sigma
+         + \int_{\Gamma_\text{body}} h_\text{bl} T_\text{bl}\varphi \d\sigma.
+\end{gather*}
+\end{subequations}
+}
+\only<3-4>{
+Find $(\vct{u}, p, T) \in \boldsymbol{V} \times Q \times W$ such that for all $(\vct{v}, q, \varphi) \in \boldsymbol{V} \times Q \times W$:
+
+\begin{alignat*}{2}
+    a_1(\vct{u},\vct{u}, \vct{v}) + a_2(\vct{u},\vct{v}) &+ b(p, \vct{v}) &+ d(T, \vct{v}) &= \ell_1(\vct{v}), \nonumber \\
+    b(q, \vct{u}) & & &= 0, \label{eq:pb-var} \\
+    e(\vct{u}
+    , T, \varphi) & &+ f(T, \varphi) &= \ell_2(\varphi). \nonumber
+\end{alignat*}
+
+\uncover<4>{
+    \begin{itemize}
+    \item $\boldsymbol{V}_h := \left\{\vct{v}\in[\P_2(\Omega_\text{AH})]^3 \,\middle|\, \vct{v} = \vct{0}\text{ on }\partial\Omega\right\}$, the space of vector-valued piecewise quadratic polynomials that vanish on the boundary for velocity;
+    \item $Q_h := \P_1(\Omega_\text{AH})$, the space of piecewise linear polynomials for pressure; and
+    \item $W_h := \P_1(\Omega)$, the space of piecewise linear polynomials for temperature.
+    \end{itemize}
+}
+}
+
+
+\only<5>{
+    The algebraic problem to solve is then :
+    \begin{equation*}
+    \begin{bmatrix}
+        \matAlg{V}^k + \matAlg{W}^k + \matAlg{N} & \matAlg{B}^T & \matAlg{D} \\
+        \matAlg{B}                               & \matAlg{0}   & \matAlg{0} \\
+        \matAlg{E}_1^k                           & \matAlg{0}   & \matAlg{E}_2^k + \matAlg{F}
+    \end{bmatrix}
+    \begin{bmatrix}
+        \vctAlg{\Delta u} \\
+        \vctAlg{\Delta p} \\
+        \vctAlg{\Delta T}
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+        \vctAlg{r}_{\vct{u}}^k \\
+        \vctAlg{r}_p^k \\
+        \vctAlg{r}_T^k
+    \end{bmatrix},
+    \label{eq:system-lin-alg}
+\end{equation*}
+
+    Problem of dimension $\dim(\boldsymbol{V}_h) + \dim(Q_h) + \dim(W_h)$.
+
+    In this example :
+    \begin{itemize}
+        \item $\dim(\boldsymbol{V}_h) = \pgfmathprintnumber{241831}$
+        \item $\dim(Q_h) = \pgfmathprintnumber{707532}$
+        \item $\dim(W_h) = \pgfmathprintnumber{34304}$
+    \end{itemize}
+
+}
+
+\end{frame}
+
+
+\subsection{Results: impact of the position}
+
+\input{fig/eye/hf-results}
+
+
+\begin{frame}
+    \frametitle{}
+
+    \begin{center}
+        \huge
+        Thank you for your attention!
+
+        Any question ?
+        \vfill
+        \includegraphics[height=0.3\textheight]{fig/apex.pdf}
+    \end{center}
+
+
+
+\end{frame}
+
+
+
+
+
+\end{document}

@@ -2,6 +2,10 @@
 
 This repository contains the python code to run the simulations I ran for the presentation on Finite element method at APEX Math, Chișinău on 07/08/2026.
 
+[![Static Badge](https://img.shields.io/badge/-🖵_Slides-0078D4?style=flat)](https://thomas-saigre.github.io/assets/files/talks/2026apex.pdf)
+
+
+
 ### Compute the solution
 
 ```bash
